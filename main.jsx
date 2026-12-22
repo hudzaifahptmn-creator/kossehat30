@@ -29,7 +29,10 @@ const recipes=allNames.slice(0,90).map((n,i)=>recipeInfo(n,i));
 const days=Array.from({length:30},(_,d)=>({day:d+1,meals:[0,1,2].map(m=>{const name=mealSets[Math.floor(d/7)]?.[d%7]?.[m] || mealSets[4][(d-28)%6][m]; const idx=recipes.findIndex(r=>r.name===name);return recipes[idx>=0?idx:(d*3+m)%recipes.length];})}));
 const nav=[['Beranda',Home],['Kalender',CalendarDays],['Resep',BookOpen],['Belanja',ShoppingBasket],['Profil',UserRound]];
 function App(){
- const [page,setPage]=useState('Beranda'),[day,setDay]=useState(1),[selected,setSelected]=useState(null),[search,setSearch]=useState(''),[favorites,setFavorites]=useState([]),[done,setDone]=useState([]),[budget,setBudget]=useState(25000),[owned,setOwned]=useState(['Telur','Nasi','Tempe']),[newItem,setNewItem]=useState(''),[checks,setChecks]=useState([]);
+ const [page,setPage]=useState('Beranda'),[day,setDay]=useState(1),[selected,setSelected]=useState(null),[search,setSearch]=useState(''),[favorites,setFavorites]=useState([]),[done,setDone]=useState([]),[budget,setBudget]=useState(()=>{
+  const savedBudget = localStorage.getItem('kossehat30_budget');
+  return savedBudget ? Number(savedBudget) : 25000;
+}),[owned,setOwned]=useState(['Telur','Nasi','Tempe']),[newItem,setNewItem]=useState(''),[checks,setChecks]=useState([]);
  const [user,setUser]=useState(null),[authLoading,setAuthLoading]=useState(true),[authEmail,setAuthEmail]=useState(''),[authPassword,setAuthPassword]=useState(''),[authMessage,setAuthMessage]=useState('');
  const today=days[day-1]; const allRecipes=recipes;
  const filtered=useMemo(()=>allRecipes.filter(r=>r.name.toLowerCase().includes(search.toLowerCase())),[search]);
@@ -37,6 +40,9 @@ function App(){
  const openRecipe=r=>{setSelected(r);setPage('Detail resep')};
  const [groceries,setGroceries]=useState(['Beras 1 kg','Telur 10 butir','Tempe 3 papan','Tahu 10 potong','Ayam 500 g','Ikan 300 g','Bayam 2 ikat','Kangkung 2 ikat','Wortel 500 g','Tomat 500 g','Pisang 1 sisir kecil','Pepaya 1 buah','Oat 250 g','Bawang merah & putih']);
  const [dataLoaded,setDataLoaded]=useState(false);
+ useEffect(()=>{
+  localStorage.setItem('kossehat30_budget', String(budget));
+}, [budget]);
  useEffect(()=>{ if(!isSupabaseConfigured){setAuthLoading(false);return;} let alive=true; supabase.auth.getSession().then(({data:{session}})=>{if(alive){setUser(session?.user??null);setAuthLoading(false);}}); const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{setUser(session?.user??null);setDataLoaded(false);}); return ()=>{alive=false;subscription.unsubscribe();}; },[]);
  useEffect(()=>{ if(!user||!isSupabaseConfigured)return; let active=true; (async()=>{const {data,error}=await supabase.from('user_app_data').select('payload').eq('user_id',user.id).maybeSingle(); if(active&&!error&&data?.payload){const p=data.payload;setFavorites(p.favorites??[]);setDone(p.done??[]);setBudget(p.budget??25000);setOwned(p.owned??['Telur','Nasi','Tempe']);setGroceries(p.groceries??groceries);setChecks(p.checks??[]);} if(active)setDataLoaded(true);})();return()=>{active=false;}; },[user]);
  useEffect(()=>{if(!user||!dataLoaded||!isSupabaseConfigured)return;const payload={favorites,done,budget,owned,groceries,checks};const timer=setTimeout(()=>{supabase.from('user_app_data').upsert({user_id:user.id,payload,updated_at:new Date().toISOString()},{onConflict:'user_id'});},500);return()=>clearTimeout(timer);},[user,dataLoaded,favorites,done,budget,owned,groceries,checks]);
